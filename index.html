@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Smear Review Lab: Full Stack</title>
+<meta name="claude:search" content="A malaria blood-smear review demo. Register a sample, screen many cell crops at once, see an estimated parasitaemia from screened cells and sign off as a technician. Colourful mobile layout; not for diagnosis.">
+<style>
+:root{--bg:#fdf4ff;--card:#fff;--ink:#2b1055;--mute:#6b5b8a;--line:#eadcf7;--pink:#db2777;--vio:#7c3aed;--teal:#0d9488;--amb:#b45309;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#180d2b;--card:#251742;--ink:#f6efff;--mute:#bfaedd;--line:#432d6b;--amb:#fbbf24;--teal:#2dd4bf}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+header{background:linear-gradient(110deg,#6d28d9,#db2777,#f97316);color:#fff;padding:24px 16px}h1{margin:0;font-size:1.9rem}
+main{max-width:720px;margin:auto;padding:12px}
+section{background:var(--card);border:1px solid var(--line);border-top:5px solid var(--vio);border-radius:14px;padding:14px;margin:14px 0}
+section:nth-of-type(2){border-top-color:var(--pink)}section:nth-of-type(3){border-top-color:#f97316}section:nth-of-type(4){border-top-color:var(--teal)}
+h2{font-size:1.15rem;margin:0 0 8px}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:9px 12px;max-width:100%}
+button{cursor:pointer}.go{background:linear-gradient(90deg,#7c3aed,#db2777);color:#fff;border:0}button:disabled{opacity:.4;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.q{display:block;width:100%;text-align:left;margin:6px 0}.q.on{border:2px solid var(--pink)}
+.cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px}
+.cell{border:2px solid var(--line);border-radius:10px;padding:5px;font-size:.8rem;text-align:center;overflow-wrap:anywhere}
+.cell img{width:100%;aspect-ratio:1;object-fit:contain;background:#000;border-radius:6px}.pos{border-color:var(--pink)}
+.big{font-size:2.4rem;font-weight:800;color:var(--pink)}small,.m{color:var(--mute)}textarea{width:100%}
+nav{display:flex;background:var(--card);position:sticky;top:env(safe-area-inset-top,0);z-index:2;border-bottom:1px solid var(--line)}nav a{flex:1;text-align:center;padding:12px 2px;color:var(--mute);text-decoration:none;font-weight:600}nav a.on{color:var(--pink);border-bottom:3px solid var(--pink)}[hidden]{display:none!important}
+#scope{height:220px;width:220px;max-width:100%;margin:auto;border-radius:50%;overflow:hidden;border:10px solid var(--vio);background:#f7e8f3}
+#slide{width:100%;height:100%;transition:transform .2s;background:radial-gradient(circle,#4c1d95 0 3px,transparent 4px) 12px 8px/97px 89px,radial-gradient(circle,#efc4dc 0 7px,#d9789f 8px 17px,transparent 18px) 0 0/44px 40px}
+#busy{position:fixed;inset:0;z-index:9;background:#180d2bee;color:#fff;display:grid;place-content:center;justify-items:center;gap:14px}
+.spin{width:70px;height:70px;border-radius:50%;border:8px solid #7c3aed55;border-top-color:#db2777;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+@media print{#busy,nav,#find,#del,header,#new,#queue,.row,#sign button{display:none}}
+</style></head><body>
+<header><h1>Smear Review Lab</h1><div>Screening support for technicians. Demo only, not clinically validated.</div></header>
+<nav><a href="#home">Home</a><a href="#workspace">Workspace</a><a href="#accuracy">Accuracy</a><a href="#protocol">Protocol</a></nav>
+<main>
+<div class="page" id="p-home"><section><h2>Full version: tech stack</h2><p><b>FastAPI</b> backend, <b>PyTorch</b> MobileNetV2 model, <b>OpenCV</b> quality checks.</p><ol><li>pip install -r requirements.txt</li><li>python train.py cell_images</li><li>uvicorn main:app --reload</li></ol><p class="m">This page is the browser demo. It screens with a stain-colour rule, not the PyTorch model.</p></section><section><h2>Explore a slide</h2><div id="scope"><div id="slide"></div></div><label>Zoom <input id="zoom" type="range" min="1" max="4" step="0.1" value="1"></label><br><small>Illustration only, not a patient slide.</small></section>
+<section><h2>Notifications</h2><div id="notes-list"></div></section>
+<section><h2>Quick tools</h2><div class="row"><button class="go" id="gen">Generate sample ID</button><button id="dl">Download latest report</button></div><p id="msg" class="m"></p></section><section><h2>Why this tool</h2><p>Malaria microscopy needs trained staff and careful counting. Smear Review Lab helps a technician check image quality, screen many cell crops and record a sign-off.</p><a href="#workspace"><button class="go">Open workspace</button></a></section>
+<section><h2>How it works</h2><ol><li>Register a sample</li><li>Upload cell crops and pass quality checks</li><li>Screen the cells</li><li>Technician reviews and signs off</li></ol></section></div>
+<div class="page" id="p-workspace">
+<section id="new"><h2>New sample</h2><div class="row"><input id="name" placeholder="Patient name"><input id="age" type="number" min="0" max="120" placeholder="Age"><button class="go" id="add">Register sample</button></div></section>
+<section id="queue"><h2>Sample queue</h2><div id="find" class="row"><input id="search" placeholder="Search name or ID"><select id="filter"><option value="">All</option><option>Pending</option><option>Screened</option><option>Verified</option></select></div><div id="list"></div></section>
+<div id="work"></div>
+</div>
+<div class="page" id="p-accuracy"><section><h2>Accuracy</h2><p><b>Not yet measured.</b> Screening uses a stain-colour rule, not a trained model, and is not clinically validated.</p><p>To report here: test dataset, number of images, sensitivity, specificity and failure cases.</p></section></div>
+<div class="page" id="p-protocol"><section><h2>Protocol for this demo</h2><ol><li>Use made-up patient names only.</li><li>Upload single red-cell crops (PNG or JPEG, at least 60 px, up to 10 MB).</li><li>Replace any image that fails quality checks.</li><li>Check every AI result by eye before signing off.</li><li>A negative screen does not rule out malaria. Follow your lab's approved method.</li></ol></section></div>
+</main>
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+let S=[],cur=null;try{S=JSON.parse(localStorage.srl||'[]');cur=S[0]?.id}catch(e){}
+const save=()=>{try{localStorage.srl=JSON.stringify(S)}catch(e){alertBox='Browser storage is full. Changes will be lost on reload.'}};let alertBox='';
+const demos={'Ring-form trophozoite':1,'Double-infected red blood cell':2,'Uninfected normocyte':0,'Underexposed defective image':-1};
+function demo(n){const c=document.createElement('canvas');c.width=c.height=120;const x=c.getContext('2d'),dot=(a,b,r,f)=>{x.fillStyle=f;x.beginPath();x.arc(a,b,r,0,7);x.fill()},k=demos[n];
+x.fillStyle='#000';x.fillRect(0,0,120,120);dot(60,60,42,k<0?'#2a1c18':'#d9a0c4');dot(60,60,16,k<0?'#20140f':'#e8c0da');
+for(let i=0;i<k;i++){const a=i?78:44,b=i?70:48;x.strokeStyle='#6b2c91';x.lineWidth=3;x.beginPath();x.arc(a,b,9,0,7);x.stroke();dot(a+8,b-4,4,'#3b0a57')}return c.toDataURL()}
+// Real quality checks plus a simple dark-purple stain rule. Not a trained model.
+function analyse(src,name){return new Promise(res=>{const i=new Image();i.onerror=()=>res({name,src,fail:'Unreadable file'});i.onload=()=>{
+const c=document.createElement('canvas');c.width=c.height=120;const x=c.getContext('2d');x.drawImage(i,0,0,120,120);const d=x.getImageData(0,0,120,120).data,g=[];
+let sum=0,n=0,dark=0;for(let p=0;p<d.length;p+=4){const r=d[p],G=d[p+1],b=d[p+2],l=.299*r+.587*G+.114*b;g.push(l);if(l>25){sum+=l;n++;if(l<110&&b>G+25&&r>G)dark++}}
+let s=0,q=0,m=0;for(let y=1;y<119;y++)for(let X=1;X<119;X++){const k=y*120+X,v=4*g[k]-g[k-1]-g[k+1]-g[k-120]-g[k+120];s+=v;q+=v*v;m++}
+const mean=n?sum/n:0,sharp=q/m-(s/m)**2;
+const fail=Math.min(i.width,i.height)<60?'Below 60 px':sharp<15?'Out of focus':mean<50||mean>220?'Bad exposure':'';
+res({name,src:c.toDataURL('image/jpeg',.85),fail,pos:!fail&&dark/n>.008})};i.src=src})}
+async function addCells(items){const s=S.find(v=>v.id===cur);if(!s||s.done)return;for(const [src,n] of items)s.cells.push(await analyse(src,n));s.run=false;save();draw()}
+let nextId=null;const newId=()=>'SRL-'+Date.now().toString().slice(-6);
+function home(){const w=S.filter(s=>!s.done);$('notes-list').innerHTML=w.map(s=>`<button class="q" data-id="${s.id}">🔔 <b>${esc(s.name)}</b><br><small>${s.id}: ${s.run?'awaiting technician review':'not yet screened'}</small></button>`).join('')||'<p class="m">No pending reviews.</p>'}
+async function report(){const s=S.find(v=>v.done);if(!s){$('msg').textContent='No verified report yet. Complete a sign-off first.';return}
+const ok=s.cells.filter(c=>!c.fail),pos=ok.filter(c=>c.pos).length;
+const data=['SMEAR REVIEW LAB (demo, not clinically validated)',`Sample: ${s.id}`,`Patient: ${s.name}`,`Age: ${s.age||'not given'}`,`Screened cells: ${ok.length}`,`Suspected infected (stain-colour rule): ${pos}`,`Estimated parasitaemia: ${(100*pos/ok.length).toFixed(1)}%`,`Verdict: ${s.done.verdict}`,`Technician: ${s.done.tech}`,`Date: ${s.done.date}`,`Notes: ${s.done.notes}`].join('\n'),filename=s.id+'-report.txt';
+try{if(window.claude?.use){const d=await window.claude.use('downloads');if(!d)throw 0;await d.save({filename,data})}else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=filename;a.click()}$('msg').textContent='Report prepared: '+filename}catch(e){$('msg').textContent='The report was not downloaded.'}}
+function draw(){home();
+const q=$('search').value.toLowerCase(),f=$('filter').value;$('list').innerHTML=S.filter(s=>(s.name+s.id).toLowerCase().includes(q)&&(!f||f===(s.done?'Verified':s.run?'Screened':'Pending'))).map(s=>`<button class="q ${s.id===cur?'on':''}" data-id="${s.id}"><b>${esc(s.name)}</b><br><small>${s.id}, ${s.done?'Verified: '+esc(s.done.verdict):s.run?'AI: '+(s.cells.some(c=>c.pos)?'Ring form suspected':'No ring form detected'):'Pending'}</small></button>`).join('')||'<p class="m">'+(S.length?'No matching samples.':'Register a sample to begin.')+'</p>';
+const s=S.find(v=>v.id===cur);if(!s){$('work').innerHTML='';return}
+const ok=s.cells.filter(c=>!c.fail),pos=ok.filter(c=>c.pos).length,off=s.done?'disabled':'';
+const step=s.done?4:s.run?3:s.cells.length?2:1;
+$('work').innerHTML=`<section id="top"><h2>${esc(s.name)}, ${esc(s.age)||'age not given'}</h2>${['Registered','Images and quality','AI screening','Technician sign-off'].map((t,i)=>`<div>${i<step?'✅':'⬜'} Step ${i+1}: ${t}</div>`).join('')}<small>${alertBox}</small><div class="row"><button id="del">Delete sample</button></div></section>
+<section><h2>Step 2: Images and quality</h2><div class="row"><input type="file" id="files" accept="image/png,image/jpeg" multiple ${off}></div><div class="row">${Object.keys(demos).map(n=>`<button data-demo="${n}" ${off}>${n}</button>`).join('')}</div>
+<div class="cells">${s.cells.map(c=>`<div class="cell ${s.run&&c.pos?'pos':''}"><img src="${c.src}" alt=""><div>${esc(c.name)}</div><b>${c.fail?'Rejected: '+c.fail:s.run?(c.pos?'AI: Ring form suspected':'AI: No ring form detected'):'Passed quality'}</b></div>`).join('')}</div></section>
+<section><h2>Step 3: AI screening</h2><button class="go" id="run" ${ok.length&&!s.done?'':'disabled'}>Screen ${ok.length} cells</button>
+${s.run?`<div class="big">${(100*pos/ok.length).toFixed(1)}%</div><div>AI: ${pos} suspected infected / ${ok.length} screened cells (estimated parasitaemia)</div>`:''}
+<p class="m">Demo rule based on stain colour, not a trained model. Ring forms only. A few cells cannot rule out malaria.</p></section>
+<section id="sign"><h2>Step 4: Technician sign-off</h2>${s.done?`<p><b>${esc(s.done.verdict)}</b> by ${esc(s.done.tech)} on ${s.done.date}<br>${esc(s.done.notes)}</p><p class="m">To print, use Export, then PDF.</p>`:`<div class="row"><select id="verdict"><option value="">Choose a verdict</option><option>AI result accepted</option><option>AI result rejected</option><option>Uncertain</option></select><input id="tech" placeholder="Technician name"></div><textarea id="notes" placeholder="Notes"></textarea><button class="go" id="sig" ${s.run?'':'disabled'}>Save verification</button> <small id="err"></small>`}</section>`}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const s=S.find(v=>v.id===cur);
+if(b.id==='add'){const name=$('name').value.trim();if(!name){$('name').focus();return}cur=nextId||newId();nextId=null;S.unshift({id:cur,name,age:$('age').value,cells:[]});$('name').value=$('age').value='';save();draw();$('top').scrollIntoView()}
+else if(b.id==='del'){if(b.dataset.sure){S=S.filter(v=>v.id!==cur);cur=S[0]?.id;save();draw()}else{b.dataset.sure=1;b.textContent='Tap again to delete'}}
+else if(b.id==='gen'){nextId=newId();$('msg').textContent=nextId+' is reserved for the next sample you register.'}
+else if(b.id==='dl')report();
+else if(b.dataset.id){cur=b.dataset.id;$('search').value=$('filter').value='';location.hash='workspace';tab();draw();$('top').scrollIntoView()}
+else if(b.dataset.demo)addCells([[demo(b.dataset.demo),b.dataset.demo]]);
+else if(b.id==='run'){const o=document.createElement('div');o.id='busy';o.setAttribute('role','status');o.innerHTML='<div class="spin"></div><div>Running demo screening…</div>';document.body.append(o);setTimeout(()=>{s.run=true;save();draw();o.remove()},1500)}
+else if(b.id==='sig'){const verdict=$('verdict').value,tech=$('tech').value.trim();if(!verdict||!tech){$('err').textContent='Choose a verdict and enter your name.';return}s.done={verdict,tech,notes:$('notes').value,date:new Date().toLocaleString()};save();draw()}});
+document.addEventListener('change',async e=>{if(e.target.id!=='files')return;const f=[...e.target.files].filter(f=>f.size<=1e7);addCells(await Promise.all(f.map(f=>new Promise(r=>{const R=new FileReader();R.onload=()=>r([R.result,f.name]);R.readAsDataURL(f)}))))});
+$('search').oninput=$('filter').onchange=draw;
+let shown;function tab(){const t=['workspace','accuracy','protocol'].includes(location.hash.slice(1))?location.hash.slice(1):'home';document.querySelectorAll('.page').forEach(p=>p.hidden=p.id!=='p-'+t);document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+t));if(t!==shown){shown=t;scrollTo(0,0)}}
+addEventListener('hashchange',tab);$('zoom').oninput=e=>$('slide').style.transform=`scale(${e.target.value})`;tab();draw();
+</script></body></html>
